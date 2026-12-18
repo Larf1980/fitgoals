@@ -1,1 +1,180 @@
 
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FitGoals</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#101820;color:white;margin:0;padding:20px}
+main{max-width:600px;margin:auto}
+h1{color:#39e58c;font-size:38px;margin-bottom:5px}
+h2{font-size:20px}
+.card{background:#1e2935;padding:20px;border-radius:18px;margin:16px 0}
+input,button{width:100%;padding:13px;margin:6px 0;border:0;border-radius:10px;font-size:16px}
+input{background:#344252;color:white}
+input::placeholder{color:#cbd5e1}
+button{background:#39e58c;color:#101820;font-weight:bold;cursor:pointer}
+progress{width:100%;height:20px;accent-color:#39e58c}
+small{color:#aab8c5}
+li{margin:10px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>FitGoals</h1>
+<p>Stronger every day.</p>
+<div class="card">
+<h2>🎯 Objetivos diarios</h2>
+<label>Calorías</label>
+<input id="goal" type="number" min="1" value="2200">
+<label>Proteínas (g)</label>
+<input id="proteinGoal" type="number" min="1" value="150">
+<button onclick="saveGoals()">Guardar objetivos</button>
+<p id="calSummary"></p>
+<progress id="calBar" value="0" max="2200"></progress>
+<p id="proteinSummary"></p>
+<progress id="proteinBar" value="0" max="150"></progress>
+</div>
+
+<div class="card">
+<h2>🥗 Alimentación</h2>
+<input id="food" placeholder="Nombre de la comida">
+<input id="calories" type="number" min="0" placeholder="Calorías">
+<input id="protein" type="number" min="0" placeholder="Proteínas (g)">
+<button onclick="addFood()">Añadir comida</button>
+<ul id="foodList"></ul>
+</div>
+
+<div class="card">
+<h2>💪 Ejercicio</h2>
+<input id="exercise" placeholder="Tipo de ejercicio">
+<input id="minutes" type="number" min="1" placeholder="Minutos">
+<button onclick="addExercise()">Registrar ejercicio</button>
+<ul id="exerciseList"></ul>
+<p id="exerciseSummary"></p>
+</div>
+
+<div class="card">
+<h2>💧 Hidratación</h2>
+<p id="waterSummary"></p>
+<progress id="waterBar" value="0" max="8"></progress>
+<button onclick="addWater()">+ 1 vaso de agua</button>
+</div>
+
+<div class="card">
+<h2>⚖️ Mi peso</h2>
+<input id="weight" type="number" min="1" step="0.1" placeholder="Peso en libras">
+<button onclick="saveWeight()">Guardar peso</button>
+<p id="weightSummary"></p>
+<ul id="weightList"></ul>
+</div>
+
+<small>FitGoals © 2026</small>
+</main>
+
+<script>
+const el = id => document.getElementById(id);
+const today = new Date().toLocaleDateString('en-CA');
+
+function load(key, fallback){
+try{
+return JSON.parse(localStorage.getItem(key)) ?? fallback;
+}catch(e){return fallback;}
+}
+
+let goals = load('fitgoals-goals',{cal:2200,protein:150});
+let daily = load('fitgoals-'+today,{foods:[],exercises:[],water:0});
+let weights = load('fitgoals-weights',[]);
+
+function save(){
+localStorage.setItem('fitgoals-goals',JSON.stringify(goals));
+localStorage.setItem('fitgoals-'+today,JSON.stringify(daily));
+localStorage.setItem('fitgoals-weights',JSON.stringify(weights));
+render();
+}
+
+function saveGoals(){
+const c=Number(el('goal').value);
+const p=Number(el('proteinGoal').value);
+if(c<=0||p<=0)return;
+goals={cal:c,protein:p};
+save();
+}
+
+function addFood(){
+const name=el('food').value.trim();
+const cal=Number(el('calories').value);
+const protein=Number(el('protein').value);
+if(!name||!el('calories').value||cal<0||protein<0)return;
+daily.foods.push({name,cal,protein});
+['food','calories','protein'].forEach(id=>el(id).value='');
+save();
+}
+
+function addExercise(){
+const name=el('exercise').value.trim();
+const minutes=Number(el('minutes').value);
+if(!name||minutes<=0)return;
+daily.exercises.push({name,minutes});
+el('exercise').value='';
+el('minutes').value='';
+save();
+}
+
+function addWater(){
+daily.water++;
+save();
+}
+
+function saveWeight(){
+const weight=Number(el('weight').value);
+if(weight<=0)return;
+weights=weights.filter(w=>w.date!==today);
+weights.push({date:today,weight});
+el('weight').value='';
+save();
+}
+
+function list(id,items){
+el(id).replaceChildren();
+items.forEach(text=>{
+const li=document.createElement('li');
+li.textContent=text;
+el(id).appendChild(li);
+});
+}
+
+function render(){
+const cal=daily.foods.reduce((s,f)=>s+f.cal,0);
+const protein=daily.foods.reduce((s,f)=>s+f.protein,0);
+const minutes=daily.exercises.reduce((s,e)=>s+e.minutes,0);
+
+el('goal').value=goals.cal;
+el('proteinGoal').value=goals.protein;
+el('calSummary').textContent=cal+' / '+goals.cal+' kcal';
+el('calBar').max=goals.cal;
+el('calBar').value=cal;
+el('proteinSummary').textContent=protein+' / '+goals.protein+' g';
+el('proteinBar').max=goals.protein;
+el('proteinBar').value=protein;
+
+list('foodList',daily.foods.map(f=>f.name+' — '+f.cal+' kcal · '+f.protein+' g'));
+list('exerciseList',daily.exercises.map(e=>e.name+' — '+e.minutes+' min'));
+el('exerciseSummary').textContent='Total: '+minutes+' minutos';
+
+el('waterSummary').textContent=daily.water+' / 8 vasos';
+el('waterBar').value=daily.water;
+
+if(weights.length){
+const last=weights[weights.length-1].weight;
+const change=last-weights[0].weight;
+el('weightSummary').textContent='Peso actual: '+last+' lb | Cambio: '+change.toFixed(1)+' lb';
+}
+list('weightList',weights.slice(-7).reverse().map(w=>w.date+' — '+w.weight+' lb'));
+}
+render();u
+</script>
+</body>
+</html>
